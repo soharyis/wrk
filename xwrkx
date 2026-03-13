@@ -1,0 +1,219 @@
+local Players = game:GetService("Players")
+local UserInputService = game:GetService("UserInputService")
+local TweenService = game:GetService("TweenService")
+local localPlayer = Players.LocalPlayer
+
+_G.AutoClover = false
+_G.AutoRoll = false
+local rollOriginalPos = nil 
+
+-- Твои функции поиска
+local function findRollButton()
+    local system = workspace:FindFirstChild("Roll System")
+    if system then
+        for _, v in ipairs(system:GetDescendants()) do
+            if v:IsA("BasePart") and (v.Name:find("Toggle") or v.Name:find("Roll")) then
+                return v
+            end
+        end
+    end
+    return nil
+end
+
+local function getClovTarget()
+    local models = workspace:FindFirstChild("Models")
+    local btnModel = models and models:FindFirstChild("Button")
+    return btnModel and btnModel:FindFirstChild("Unionss")
+end
+
+-- Очистка старого GUI
+for _, v in ipairs(game.CoreGui:GetChildren()) do
+    if v.Name == "ClovaSupremeV12" then v:Destroy() end
+end
+
+local sg = Instance.new("ScreenGui", game.CoreGui)
+sg.Name = "ClovaSupremeV12"
+sg.ResetOnSpawn = false
+
+-- Функция перетаскивания
+local function makeDraggable(topbarobject, object)
+    local dragging, dragInput, dragStart, startPos
+    topbarobject.InputBegan:Connect(function(input)
+        if input.UserInputType == Enum.UserInputType.MouseButton1 or input.UserInputType == Enum.UserInputType.Touch then
+            dragging = true; dragStart = input.Position; startPos = object.Position
+            input.Changed:Connect(function() if input.UserInputState == Enum.UserInputState.End then dragging = false end end)
+        end
+    end)
+    topbarobject.InputChanged:Connect(function(input)
+        if input.UserInputType == Enum.UserInputType.MouseMovement or input.UserInputType == Enum.UserInputType.Touch then dragInput = input end
+    end)
+    UserInputService.InputChanged:Connect(function(input)
+        if input == dragInput and dragging then
+            local delta = input.Position - dragStart
+            object.Position = UDim2.new(startPos.X.Scale, startPos.X.Offset + delta.X, startPos.Y.Scale, startPos.Y.Offset + delta.Y)
+        end
+    end)
+end
+
+-- ГЛАВНОЕ ОКНО
+local main = Instance.new("Frame", sg)
+main.Size = UDim2.new(0, 420, 0, 280)
+main.Position = UDim2.new(0.5, -210, 0.5, -140)
+main.BackgroundColor3 = Color3.fromRGB(15, 15, 15)
+main.BorderSizePixel = 0
+main.ClipsDescendants = true
+main.Visible = true -- Изначально открыто
+Instance.new("UICorner", main).CornerRadius = UDim.new(0, 12)
+Instance.new("UIStroke", main).Color = Color3.fromRGB(0, 255, 150)
+
+local sidebar = Instance.new("Frame", main)
+sidebar.Size = UDim2.new(0, 130, 1, 0); sidebar.BackgroundColor3 = Color3.fromRGB(22, 22, 22); Instance.new("UICorner", sidebar)
+
+local sideTitle = Instance.new("TextLabel", sidebar)
+sideTitle.Size = UDim2.new(1, 0, 0, 50); sideTitle.Text = "CLOVA SUPREME"; sideTitle.TextColor3 = Color3.fromRGB(0, 255, 150)
+sideTitle.Font = Enum.Font.GothamBold; sideTitle.TextSize = 13; sideTitle.BackgroundTransparency = 1
+
+local tabContainer = Instance.new("Frame", sidebar)
+tabContainer.Size = UDim2.new(1, 0, 1, -60); tabContainer.Position = UDim2.new(0, 0, 0, 50); tabContainer.BackgroundTransparency = 1
+Instance.new("UIListLayout", tabContainer).Padding = UDim.new(0, 5)
+
+local contentContainer = Instance.new("Frame", main)
+contentContainer.Size = UDim2.new(1, -140, 1, -10); contentContainer.Position = UDim2.new(0, 135, 0, 5); contentContainer.BackgroundTransparency = 1
+
+-- Кнопка "C"
+local toggleBtn = Instance.new("TextButton", sg)
+toggleBtn.Size = UDim2.new(0, 45, 0, 45); toggleBtn.Position = UDim2.new(0, 20, 0.15, 0)
+toggleBtn.BackgroundColor3 = Color3.fromRGB(25, 25, 25); toggleBtn.Text = "C"; toggleBtn.TextColor3 = Color3.fromRGB(0, 255, 150)
+toggleBtn.Font = Enum.Font.GothamBold; toggleBtn.TextSize = 22; Instance.new("UICorner", toggleBtn).CornerRadius = UDim.new(1, 0)
+Instance.new("UIStroke", toggleBtn).Color = Color3.fromRGB(0, 255, 150)
+makeDraggable(toggleBtn, toggleBtn)
+
+-- 🔥 ИСПРАВЛЕННАЯ АНИМАЦИЯ (КРАСИВО В ОБЕ СТОРОНЫ)
+local isOpen = true
+toggleBtn.MouseButton1Click:Connect(function()
+    isOpen = not isOpen
+    if isOpen then
+        main.Visible = true
+        main:TweenSize(UDim2.new(0, 420, 0, 280), "Out", "Back", 0.4, true)
+    else
+        main:TweenSize(UDim2.new(0, 0, 0, 0), "In", "Back", 0.4, true, function() 
+            if not isOpen then main.Visible = false end 
+        end)
+    end
+end)
+makeDraggable(sidebar, main)
+
+-- СИСТЕМА ВКЛАДОК
+local tabs = {}
+local function createTab(name)
+    local btn = Instance.new("TextButton", tabContainer)
+    btn.Size = UDim2.new(0.9, 0, 0, 32); btn.BackgroundColor3 = Color3.fromRGB(35, 35, 35)
+    btn.Text = name; btn.TextColor3 = Color3.fromRGB(200, 200, 200); btn.Font = Enum.Font.GothamSemibold; btn.TextSize = 11; Instance.new("UICorner", btn)
+    local page = Instance.new("ScrollingFrame", contentContainer)
+    page.Size = UDim2.new(1, 0, 1, 0); page.BackgroundTransparency = 1; page.Visible = false; page.ScrollBarThickness = 0
+    Instance.new("UIListLayout", page).Padding = UDim.new(0, 8)
+    btn.MouseButton1Click:Connect(function()
+        for _, t in pairs(tabs) do t.page.Visible = false; t.btn.BackgroundColor3 = Color3.fromRGB(35, 35, 35) end
+        page.Visible = true; btn.BackgroundColor3 = Color3.fromRGB(0, 255, 150); btn.TextColor3 = Color3.new(0,0,0)
+    end)
+    tabs[name] = {btn = btn, page = page}
+    return page
+end
+
+local function createToggle(parent, text, var)
+    local frame = Instance.new("Frame", parent); frame.Size = UDim2.new(0.95, 0, 0, 38); frame.BackgroundColor3 = Color3.fromRGB(25, 25, 25); Instance.new("UICorner", frame)
+    local label = Instance.new("TextLabel", frame); label.Size = UDim2.new(1, -50, 1, 0); label.Position = UDim2.new(0, 12, 0, 0); label.Text = text; label.TextColor3 = Color3.new(1, 1, 1); label.Font = Enum.Font.Gotham; label.TextSize = 13; label.TextXAlignment = Enum.TextXAlignment.Left; label.BackgroundTransparency = 1
+    local box = Instance.new("TextButton", frame); box.Size = UDim2.new(0, 34, 0, 18); box.Position = UDim2.new(1, -45, 0.5, -9); box.BackgroundColor3 = _G[var] and Color3.fromRGB(0, 255, 150) or Color3.fromRGB(60, 60, 60); box.Text = ""; Instance.new("UICorner", box).CornerRadius = UDim.new(1, 0)
+    box.MouseButton1Click:Connect(function() 
+        _G[var] = not _G[var]
+        box.BackgroundColor3 = _G[var] and Color3.fromRGB(0, 255, 150) or Color3.fromRGB(60, 60, 60)
+    end)
+end
+
+local function createButton(parent, text, color, callback)
+    local btn = Instance.new("TextButton", parent); btn.Size = UDim2.new(0.95, 0, 0, 38); btn.BackgroundColor3 = color; btn.Text = text; btn.TextColor3 = Color3.new(1, 1, 1); btn.Font = Enum.Font.GothamBold; btn.TextSize = 12; Instance.new("UICorner", btn)
+    btn.MouseButton1Click:Connect(function() pcall(callback) end)
+end
+
+local farmTab = createTab("Farm")
+local teleTab = createTab("Teleport")
+
+createToggle(farmTab, "Auto Clover", "AutoClover")
+createToggle(farmTab, "Auto Roll", "AutoRoll")
+
+createButton(farmTab, "SM BUTTON", Color3.fromRGB(60, 60, 150), function()
+    local root = localPlayer.Character and localPlayer.Character:FindFirstChild("HumanoidRootPart")
+    local sm = workspace.Buttons:FindFirstChild("Super Multi Get")
+    if root and sm then root.CFrame = sm.CFrame * CFrame.new(0, 3, -12) end
+end)
+
+createButton(farmTab, "CLOV BUTTON", Color3.fromRGB(60, 60, 150), function()
+    local root = localPlayer.Character and localPlayer.Character:FindFirstChild("HumanoidRootPart")
+    local target = getClovTarget()
+    if root and target then
+        local old = root.CFrame; root.CFrame = CFrame.new(target.Position)
+        firetouchinterest(root, target, 0); task.wait(0.3); firetouchinterest(root, target, 1); task.wait(0.1); root.CFrame = old
+    end
+end)
+
+createButton(teleTab, "TP TO PORTAL", Color3.fromRGB(150, 0, 50), function()
+    local char = localPlayer.Character
+    local root = char and char:FindFirstChild("HumanoidRootPart")
+    local portal = workspace:FindFirstChild("portal", true) or workspace:FindFirstChild("Portal", true)
+    if root and portal then
+        local pPart = portal:IsA("Model") and (portal.PrimaryPart or portal:FindFirstChildWhichIsA("BasePart", true)) or portal
+        local pCF = pPart.CFrame
+        local offset = (pCF.LookVector * -9) + Vector3.new(0, 1.5, 0)
+        root.CFrame = CFrame.new(pCF.Position + offset, pCF.Position)
+    end
+end)
+
+-- ТВОЙ ЦИКЛ AUTO ROLL
+task.spawn(function()
+    while task.wait(0.1) do
+        if _G.AutoRoll then
+            pcall(function()
+                local btn = findRollButton()
+                local root = localPlayer.Character and localPlayer.Character:FindFirstChild("HumanoidRootPart")
+                if btn and root then
+                    if not rollOriginalPos then rollOriginalPos = root.CFrame end
+                    root.CFrame = CFrame.new(btn.Position.X, btn.Position.Y + 3.2, btn.Position.Z)
+                    firetouchinterest(root, btn, 0)
+                    local pr = btn:FindFirstChildOfClass("ProximityPrompt")
+                    if pr then fireproximityprompt(pr) end
+                    task.wait(0.05); firetouchinterest(root, btn, 1)
+                end
+            end)
+        elseif rollOriginalPos then
+            local root = localPlayer.Character and localPlayer.Character:FindFirstChild("HumanoidRootPart")
+            if root then root.CFrame = rollOriginalPos end
+            rollOriginalPos = nil
+        end
+    end
+end)
+
+-- ТВОЙ ЦИКЛ AUTO CLOVER
+task.spawn(function()
+    while task.wait(0.1) do
+        if _G.AutoClover then
+            pcall(function()
+                local clova = workspace:FindFirstChild("clova")
+                if clova then
+                    for _, obj in ipairs(clova:GetChildren()) do
+                        if not _G.AutoClover then break end
+                        if obj.Name == "three" then
+                            local root = localPlayer.Character and localPlayer.Character:FindFirstChild("HumanoidRootPart")
+                            local part = obj:IsA("BasePart") and obj or obj:FindFirstChildWhichIsA("BasePart", true)
+                            if root and part then
+                                root.CFrame = CFrame.new(part.Position)
+                                firetouchinterest(root, part, 0); task.wait(0.02); firetouchinterest(root, part, 1)
+                            end
+                        end
+                    end
+                end
+            end)
+        end
+    end
+end)
+
+tabs["Farm"].page.Visible = true; tabs["Farm"].btn.BackgroundColor3 = Color3.fromRGB(0, 255, 150); tabs["Farm"].btn.TextColor3 = Color3.new(0, 0, 0)
